@@ -23,9 +23,16 @@ serves that built bundle locally.
 ## API configuration
 
 Set `VITE_API_URL` in the local `.env` file to the Express API base URL,
-including its `/api` prefix. The checked-in local setup uses
-`http://localhost:5001/api`. Do not put database credentials or JWT signing
-secrets in frontend variables; Vite exposes `VITE_*` values to the browser.
+including its `/api` prefix. Development defaults to
+`http://localhost:5001/api`; the production default is the hosted SusuPro API
+URL below. Do not put database credentials or JWT signing secrets in frontend
+variables; Vite exposes `VITE_*` values to the browser.
+
+For Vercel, set `VITE_API_URL` in the project's Environment Variables to
+`https://gen33-project.onrender.com/api`, then redeploy the frontend. Never use
+`localhost` for a production API URL. The Render backend must allow the exact
+frontend origin `https://gen33-project.vercel.app` and have its MongoDB URI
+configured before authentication can succeed.
 
 Authentication screens call the backend and require it to return a token and
 user profile. Dashboard, member, and contribution records are currently marked

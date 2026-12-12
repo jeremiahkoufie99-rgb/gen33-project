@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 
 const Home = () => (
-  <>
+  <div className="home-page">
     <section className="marketing-hero">
       <div className="hero-grid mx-auto w-full max-w-7xl px-6">
         <div className="hero-copy">
@@ -94,7 +94,7 @@ const Home = () => (
         </article>
       </div>
     </section>
-  </>
+  </div>
 );
 
 export default Home;

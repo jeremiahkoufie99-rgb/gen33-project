@@ -10,6 +10,8 @@ import Contributions from './pages/Contributions';
 import Dashboard from './pages/Dashboard';
 import Features from './pages/Features';
 import Home from './pages/Home';
+import IdentityVerification from './pages/IdentityVerification';
+import IdentityVerificationAdmin from './pages/IdentityVerificationAdmin';
 import Login from './pages/Login';
 import Members from './pages/Members';
 import NotFound from './pages/NotFound';
@@ -67,9 +69,11 @@ function App() {
             </Route>
             <Route element={<RoleProtectedRoute allowedRoles={['customer']} />}>
               <Route path="customer/dashboard" element={<Dashboard role="Customer" />} />
+              <Route path="identity-verification" element={<IdentityVerification />} />
             </Route>
             <Route element={<RoleProtectedRoute allowedRoles={['admin']} />}>
               <Route path="admin/dashboard" element={<Dashboard role="Admin" />} />
+              <Route path="admin/identity-verification" element={<IdentityVerificationAdmin />} />
             </Route>
             <Route path="payment-schedules" element={<PaymentSchedules />} />
             <Route path="payouts" element={<Payouts />} />

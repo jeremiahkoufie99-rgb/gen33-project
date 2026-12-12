@@ -8,6 +8,12 @@ const paymentScheduleSchema = new mongoose.Schema(
       required: true,
       immutable: true,
     },
+    plan: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'ContributionPlan',
+      default: null,
+      immutable: true,
+    },
     cycle: {
       type: Number,
       required: true,
@@ -24,6 +30,29 @@ const paymentScheduleSchema = new mongoose.Schema(
     dueDate: {
       type: Date,
       required: true,
+      immutable: true,
+    },
+    frequency: {
+      type: String,
+      enum: ['daily', 'weekly', 'biweekly', 'monthly'],
+      default: null,
+      immutable: true,
+    },
+    payoutDate: {
+      type: Date,
+      default: null,
+      immutable: true,
+    },
+    payoutRecipient: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Member',
+      default: null,
+      immutable: true,
+    },
+    payoutPosition: {
+      type: Number,
+      min: 1,
+      default: null,
       immutable: true,
     },
     createdBy: {

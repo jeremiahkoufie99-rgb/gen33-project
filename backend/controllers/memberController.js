@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import Member from '../models/Member.js';
 import User from '../models/User.js';
+import IdentityVerification from '../models/IdentityVerification.js';
 import { normalizeEmail } from '../utils/auth.js';
 
 const isCustomer = (user) => ['customer', 'member'].includes(user.role);
@@ -34,10 +35,10 @@ const validateMember = (body = {}, { requireAll = true } = {}) => {
   if (required('position') && (!Number.isInteger(body.position) || body.position < 1)) {
     errors.position = 'Payout position must be a positive whole number.';
   }
-  if (Object.hasOwn(body, 'phone') && (
-    typeof body.phone !== 'string' || body.phone.trim().length > 30
+  if (required('phone') && (
+    typeof body.phone !== 'string' || body.phone.trim().length < 7 || body.phone.trim().length > 30
   )) {
-    errors.phone = 'Phone number must be 30 characters or fewer.';
+    errors.phone = 'Enter a phone number between 7 and 30 characters.';
   }
   if (Object.hasOwn(body, 'isActive') && typeof body.isActive !== 'boolean') {
     errors.isActive = 'Active status must be true or false.';
@@ -55,6 +56,14 @@ const publicMember = (member) => ({
   susuGroup: member.susuGroup,
   position: member.position,
   isActive: member.isActive,
+  verificationStatus: member.verificationStatus || 'pending',
+  approvalStatus: member.approvalStatus || 'pending',
+  identityVerificationStatus: member.identityVerificationExpiresAt && member.identityVerificationExpiresAt <= new Date()
+    ? 'unverified'
+    : member.identityVerificationStatus || 'unverified',
+  identityVerificationExpiresAt: member.identityVerificationExpiresAt || null,
+  phoneVerified: member.phoneVerified === true
+    && (!member.identityVerificationExpiresAt || member.identityVerificationExpiresAt > new Date()),
   createdAt: member.createdAt,
 });
 
@@ -110,15 +119,23 @@ export const createMember = async (req, res) => {
     if (existingAccount && !['customer', 'member'].includes(existingAccount.role)) {
       return res.status(409).json({ message: 'This email belongs to an account that cannot be linked as a customer.' });
     }
+    const identityRecord = existingAccount
+      ? await IdentityVerification.findOne({ user: existingAccount._id }).select('status phoneStatus phoneNumber expiresAt').lean()
+      : null;
+    const phone = req.body.phone.trim();
 
     const member = await Member.create({
       user: req.user._id,
       customerUser: existingAccount?._id || null,
       name: req.body.name.trim(),
       email,
-      phone: req.body.phone?.trim() || '',
+      phone,
       susuGroup: req.body.susuGroup.trim(),
       position: req.body.position,
+      identityVerificationStatus: identityRecord?.status || 'unverified',
+      identityVerificationExpiresAt: identityRecord?.expiresAt || null,
+      phoneVerified: identityRecord?.phoneStatus === 'verified'
+        && identityRecord.phoneNumber?.replace(/\s/g, '') === phone.replace(/\s/g, ''),
     });
 
     return res.status(201).json({
@@ -161,13 +178,45 @@ export const updateMember = async (req, res) => {
     return res.status(400).json({ message: 'Provide at least one editable customer field.' });
   }
 
+  let phoneChanged = false;
   try {
+    if (Object.hasOwn(req.body, 'phone')) {
+      const currentMember = await Member.findOne({ _id: req.params.id, ...memberScope(req.user) })
+        .select('phone customerUser').lean();
+      if (!currentMember) return res.status(404).json({ message: 'Customer not found.' });
+      if (currentMember.phone !== updates.phone) {
+        updates.phoneVerified = false;
+        phoneChanged = true;
+      }
+    }
     const member = await Member.findOneAndUpdate(
       { _id: req.params.id, ...memberScope(req.user) },
       { $set: updates },
       { new: true, runValidators: true },
     ).lean();
     if (!member) return res.status(404).json({ message: 'Customer not found.' });
+    if (phoneChanged && member.customerUser) {
+      await Member.updateMany(
+        { customerUser: member.customerUser },
+        { $set: { phoneVerified: false } },
+      );
+      const identityRecord = await IdentityVerification.findOne({ user: member.customerUser });
+      if (identityRecord) {
+        identityRecord.phoneNumber = updates.phone;
+        identityRecord.phoneStatus = 'unverified';
+        identityRecord.phoneVerifiedAt = null;
+        identityRecord.phoneConsentAt = null;
+        identityRecord.reviewHistory.push({
+          action: 'phone_number_changed',
+          fromStatus: identityRecord.status,
+          toStatus: identityRecord.status,
+          changedBy: req.user._id,
+          note: 'Phone number changed; OTP verification reset.',
+          at: new Date(),
+        });
+        await identityRecord.save();
+      }
+    }
     return res.status(200).json({ member: publicMember(member), message: 'Customer details updated.' });
   } catch (error) {
     console.error('Customer update failed:', error.message);
@@ -191,6 +240,69 @@ export const deleteMember = async (req, res) => {
   } catch (error) {
     console.error('Customer deactivation failed:', error.message);
     return res.status(500).json({ message: 'Unable to deactivate this customer right now.' });
+  }
+};
+
+export const reviewMember = async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) {
+    return res.status(400).json({ message: 'Customer ID is invalid.' });
+  }
+
+  const { verificationStatus, approvalStatus, note } = req.body || {};
+  const errors = {};
+  if (verificationStatus !== undefined && !['pending', 'verified', 'rejected'].includes(verificationStatus)) {
+    errors.verificationStatus = 'Verification status must be pending, verified or rejected.';
+  }
+  if (approvalStatus !== undefined && !['pending', 'approved', 'rejected'].includes(approvalStatus)) {
+    errors.approvalStatus = 'Approval status must be pending, approved or rejected.';
+  }
+  if (note !== undefined && (typeof note !== 'string' || note.trim().length > 500)) {
+    errors.note = 'Review note must be 500 characters or fewer.';
+  }
+  if (verificationStatus === undefined && approvalStatus === undefined) {
+    errors.review = 'Provide a verification or approval status.';
+  }
+  if (approvalStatus === 'approved' && verificationStatus !== undefined && verificationStatus !== 'verified') {
+    errors.approvalStatus = 'A member must be verified before approval.';
+  }
+  if (Object.keys(errors).length) {
+    return res.status(400).json({ message: 'Please correct the highlighted fields.', errors });
+  }
+
+  try {
+    const member = await Member.findOne({ _id: req.params.id, ...memberScope(req.user) });
+    if (!member) return res.status(404).json({ message: 'Customer not found.' });
+
+    const nextVerification = verificationStatus ?? member.verificationStatus ?? 'pending';
+    const nextApproval = approvalStatus ?? member.approvalStatus ?? 'pending';
+    if (nextApproval === 'approved' && nextVerification !== 'verified') {
+      return res.status(400).json({ message: 'A member must be verified before approval.' });
+    }
+
+    const reviewedAt = new Date();
+    if (verificationStatus !== undefined) {
+      member.verificationStatus = verificationStatus;
+      member.verificationReviewedAt = reviewedAt;
+      member.verificationReviewedBy = req.user._id;
+    }
+    if (approvalStatus !== undefined) {
+      member.approvalStatus = approvalStatus;
+      member.approvalReviewedAt = reviewedAt;
+      member.approvalReviewedBy = req.user._id;
+    }
+    member.reviewHistory.push({
+      verificationStatus: nextVerification,
+      approvalStatus: nextApproval,
+      changedBy: req.user._id,
+      changedAt: reviewedAt,
+      ...(note?.trim() ? { note: note.trim() } : {}),
+    });
+    await member.save();
+
+    return res.status(200).json({ member: publicMember(member), message: 'Member review saved.' });
+  } catch (error) {
+    console.error('Member review failed:', error.message);
+    return res.status(500).json({ message: 'Unable to save the member review right now.' });
   }
 };
 

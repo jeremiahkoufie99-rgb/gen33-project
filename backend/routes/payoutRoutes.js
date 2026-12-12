@@ -15,7 +15,7 @@ router.route('/')
   .get(protect, getPayouts)
   .post(protect, authorizeRoles('collector', 'admin'), createPayout);
 
-router.patch('/:id/mark-paid', protect, authorizeRoles('collector', 'admin'), markPayoutPaid);
+router.patch('/:id/mark-paid', protect, authorizeRoles('admin'), markPayoutPaid);
 router.get('/:id/receipt', protect, getPayoutReceipt);
 
 router.route('/:id')

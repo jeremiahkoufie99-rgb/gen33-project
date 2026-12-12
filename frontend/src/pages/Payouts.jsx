@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import '../App.css';
 import api from '../services/api';
+import { formatCurrency, formatDate } from '../utils/formatters';
 
 const EMPTY_FORM = { memberId: '', amount: '', cycle: '1', paidAt: '', notes: '', status: 'paid' };
 const MAX_PAYMENT_DATE = new Date().toISOString().slice(0, 10);
@@ -103,24 +104,26 @@ const Payouts = () => {
     <div className="page-content">
       <div className="page-header">
         <div><h1 className="page-title">{isCustomer ? 'My Payouts' : 'Payouts'}</h1><p className="page-subtitle">Payouts are collector-entered records and are not independently verified by a provider.</p></div>
-        {!isCustomer && <button className="btn btn-primary" onClick={() => { setError(''); setShowModal(true); }}>Record payout</button>}
+        {!isCustomer && <button className="btn btn-primary" type="button" onClick={() => { setError(''); setShowModal(true); }}>Record payout</button>}
       </div>
-      {error && <div className="badge badge-danger" role="alert">{error}<button className="icon-btn" type="button" onClick={() => { setLoading(true); loadData(); }}>Retry</button></div>}
-      {success && <div className="badge badge-success" role="status">{success}</div>}
+      {error && <div className="page-alert" role="alert"><span>{error}</span><button className="btn btn-outline btn-sm" type="button" onClick={() => { setLoading(true); loadData(); }}>Retry</button></div>}
+      {success && <div className="page-alert page-alert--success" role="status"><span>{success}</span></div>}
       <div className="data-table-wrap">
         <table className="data-table">
-          <thead><tr><th>Customer</th><th>Cycle</th><th>Amount (GH₵)</th><th>Status</th><th>Reference</th><th>Date paid</th><th>Actions</th></tr></thead>
+          <thead><tr><th>Customer</th><th>Susu group</th><th>Cycle</th><th>Payout amount</th><th>Payment status</th><th>Reference</th><th>Date paid</th><th>Receipt / action</th></tr></thead>
           <tbody>
-            {loading ? <tr><td colSpan={7}><div className="empty-state" role="status">Loading payouts…</div></td></tr>
-              : payouts.length === 0 ? <tr><td colSpan={7}><div className="empty-state"><p>No saved payouts yet.</p></div></td></tr>
+            {loading ? <tr><td colSpan={8}><div className="empty-state" role="status">Loading payouts…</div></td></tr>
+              : error ? <tr><td colSpan={8}><div className="empty-state">Payout records are unavailable until the database request succeeds.</div></td></tr>
+                : payouts.length === 0 ? <tr><td colSpan={8}><div className="empty-state"><p>No saved payouts yet.</p></div></td></tr>
                 : payouts.map((payout) => (
                   <tr key={payout._id}>
-                    <td>{payout.member?.name || 'Customer'}</td>
+                    <td><span className="table-primary">{payout.member?.name || 'Customer'}</span></td>
+                    <td>{payout.member?.susuGroup || '—'}</td>
                     <td>#{payout.cycle}</td>
-                    <td>GH₵ {Number(payout.amount).toLocaleString()}</td>
-                    <td><span className={`badge ${payout.status === 'paid' ? 'badge-success' : 'badge-warning'}`}>{payout.status === 'paid' ? 'Paid (manual)' : 'Pending'}</span></td>
-                    <td>{payout.payoutReference}</td>
-                    <td>{payout.paidAt ? new Date(payout.paidAt).toLocaleDateString() : '—'}</td>
+                    <td className="financial-amount">{formatCurrency(payout.amount)}</td>
+                    <td><span className={`badge ${payout.status === 'paid' ? 'badge-success' : 'badge-warning'}`}>{payout.status === 'paid' ? 'Paid' : 'Pending'}</span></td>
+                    <td className="table-reference">{payout.payoutReference}</td>
+                    <td>{formatDate(payout.paidAt)}</td>
                     <td><div className="actions-cell">
                       {payout.status === 'pending' && !isCustomer && <button className="btn btn-outline" type="button" onClick={() => handleMarkPaid(payout)}>Mark paid</button>}
                       {payout.status === 'paid' && <button className="btn btn-outline" type="button" onClick={() => navigate(`/payout-receipts/${payout._id}`)}>Receipt</button>}

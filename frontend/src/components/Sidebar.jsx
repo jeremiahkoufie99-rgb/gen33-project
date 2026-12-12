@@ -11,12 +11,14 @@ const Sidebar = ({ user = {}, onLogout }) => {
   const navItems = isCustomer
     ? [
         { to: '/customer/dashboard', icon: '📊', label: 'My Overview' },
+        { to: '/identity-verification', icon: '🛡️', label: 'Identity Verification' },
         { to: '/payment-schedules', icon: '🗓️', label: 'Payment Schedule' },
         { to: '/payouts', icon: '↗', label: 'Payouts' },
       ]
     : isAdmin
       ? [
           { to: '/admin/dashboard', icon: '📊', label: 'Admin Dashboard' },
+          { to: '/admin/identity-verification', icon: '🛡️', label: 'Identity Verification' },
           { to: '/members', icon: '👥', label: 'Customers' },
           { to: '/contributions', icon: '💰', label: 'Contributions' },
           { to: '/payment-schedules', icon: '🗓️', label: 'Payment Schedules' },

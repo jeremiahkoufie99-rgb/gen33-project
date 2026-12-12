@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import '../App.css';
 import api from '../services/api';
+import { formatCurrency, formatDateTime } from '../utils/formatters';
 
 const Receipt = ({ type = 'contribution' }) => {
   const { id } = useParams();
@@ -41,9 +42,9 @@ const Receipt = ({ type = 'contribution' }) => {
     ['Customer', receipt.customer],
     ['Email', receipt.customerEmail],
     ['Susu group', receipt.group],
-    ['Amount', `GH₵ ${Number(receipt.amount).toLocaleString()}`],
+    ['Amount', formatCurrency(receipt.amount)],
     ['Cycle', `#${receipt.cycle}`],
-    [receipt.type === 'payout' ? 'Date paid' : 'Date received', new Date(receipt.date).toLocaleString()],
+    [receipt.type === 'payout' ? 'Date paid' : 'Date received', formatDateTime(receipt.date)],
     ['Payment method', 'Manual — recorded by collector'],
     ['Provider verified', receipt.providerVerified ? 'Yes' : 'No'],
     ['Recorded by', receipt.recordedBy],
@@ -54,17 +55,29 @@ const Receipt = ({ type = 'contribution' }) => {
     <main className="page-content">
       <div className="page-header">
         <div><h1 className="page-title">{receipt.type === 'payout' ? 'Payout receipt' : 'Contribution receipt'}</h1><p className="page-subtitle">Receipt {receipt.receiptNumber}</p></div>
-        <div className="actions-cell">
+        <div className="actions-cell receipt-actions">
           <button className="btn btn-outline" onClick={() => navigate(-1)}>Back</button>
           <button className="btn btn-primary" onClick={() => window.print()}>Print / Save PDF</button>
         </div>
       </div>
-      <div className="data-table-wrap">
-        <table className="data-table">
-          <tbody>{rows.map(([label, value]) => <tr key={label}><th>{label}</th><td>{value}</td></tr>)}</tbody>
-        </table>
+      <article className="receipt-document">
+        <div className="receipt-summary">
+          <div>
+            <p className="receipt-label">Transaction reference</p>
+            <p className="table-reference">{receipt.receiptNumber}</p>
+          </div>
+          <p className="receipt-amount">{formatCurrency(receipt.amount)}</p>
+          <span className={`badge ${receipt.status === 'paid' || receipt.status === 'confirmed' ? 'badge-success' : 'badge-warning'}`}>{receipt.status}</span>
+        </div>
+        <div className="data-table-wrap">
+          <table className="data-table receipt-table">
+            <tbody>{rows.map(([label, value]) => <tr key={label}><th>{label}</th><td>{value}</td></tr>)}</tbody>
+          </table>
+        </div>
+      </article>
+      <div className="preview-notice" role="note">
+        This receipt documents a manually recorded {receipt.type}. It is not independently verified by a payment provider.
       </div>
-      <div className="preview-notice" role="note">This receipt documents a manually recorded {receipt.type}. It is not independently verified by a payment provider.</div>
     </main>
   );
 };

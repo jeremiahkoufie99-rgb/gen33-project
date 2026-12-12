@@ -133,10 +133,11 @@ const Members = () => {
           Add customer
         </button>
       </div>
-      {error && <div className="badge badge-danger" role="alert">{error}<button className="icon-btn" type="button" onClick={() => { setLoading(true); loadMembers(); }}>Retry</button></div>}
-      {success && <div className="badge badge-success" role="status">{success}</div>}
+      {error && <div className="page-alert" role="alert"><span>{error}</span><button className="btn btn-outline btn-sm" type="button" onClick={() => { setLoading(true); loadMembers(); }}>Retry</button></div>}
+      {success && <div className="page-alert page-alert--success" role="status"><span>{success}</span></div>}
 
-      <div className="search-bar" style={{ marginBottom: 24, maxWidth: 360 }}>
+      <div className="page-toolbar">
+        <div className="search-bar">
         <span className="search-icon" aria-hidden="true">⌕</span>
         <input
           id="member-search"
@@ -146,6 +147,7 @@ const Members = () => {
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
+        </div>
       </div>
 
       <div className="data-table-wrap">
@@ -153,7 +155,8 @@ const Members = () => {
           <thead><tr><th>Customer</th><th>Phone</th><th>Group</th><th>Position</th><th>Status</th><th>Actions</th></tr></thead>
           <tbody>
             {loading ? <tr><td colSpan={6}><div className="empty-state" role="status">Loading customers…</div></td></tr>
-              : filtered.length === 0 ? <tr><td colSpan={6}><div className="empty-state"><span className="empty-icon" aria-hidden="true">◎</span><p>{search ? 'No customers match your search.' : 'No customers have been added yet.'}</p></div></td></tr>
+              : error ? <tr><td colSpan={6}><div className="empty-state">Customer records are unavailable until the database request succeeds.</div></td></tr>
+                : filtered.length === 0 ? <tr><td colSpan={6}><div className="empty-state"><span className="empty-icon" aria-hidden="true">◎</span><p>{search ? 'No customers match your search.' : 'No customers have been added yet.'}</p></div></td></tr>
                 : filtered.map((member) => (
                   <tr key={member.id}>
                     <td><div className="member-cell"><div className="member-avatar">{initials(member.name)}</div><div><div className="member-name">{member.name}</div><div className="member-group">{member.email}</div></div></div></td>

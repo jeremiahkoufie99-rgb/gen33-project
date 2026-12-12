@@ -6,6 +6,8 @@ const payoutStatusEventSchema = new mongoose.Schema(
     status: { type: String, enum: ['pending', 'paid'], required: true },
     changedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     changedAt: { type: Date, default: Date.now, required: true },
+    verificationReference: { type: String, trim: true, maxlength: 100 },
+    verificationMethod: { type: String, enum: ['bank_statement', 'manual_receipt'] },
   },
   { _id: false },
 );
@@ -55,14 +57,19 @@ const payoutSchema = new mongoose.Schema(
       default: false,
       immutable: true,
     },
+    paymentVerified: { type: Boolean, default: false },
+    verifiedAt: { type: Date, default: null },
+    verifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    verificationReference: { type: String, trim: true, maxlength: 100 },
+    verificationMethod: { type: String, enum: ['bank_statement', 'manual_receipt'] },
     status: {
       type: String,
       enum: ['pending', 'paid'],
-      default: 'paid',
+      default: 'pending',
     },
     paidAt: {
       type: Date,
-      default: Date.now,
+      default: null,
     },
     statusHistory: { type: [payoutStatusEventSchema], default: [] },
     notes: {
@@ -73,6 +80,15 @@ const payoutSchema = new mongoose.Schema(
   },
   { timestamps: true },
 );
+
+payoutSchema.pre('validate', function validatePaidPayout() {
+  if (this.status === 'paid' && !this.paymentVerified && !this.providerVerified) {
+    this.invalidate('status', 'A payout cannot be marked paid without verified payment evidence.');
+  }
+  if (this.paymentVerified && (!this.verifiedAt || !this.verifiedBy || !this.verificationReference || !this.verificationMethod)) {
+    this.invalidate('paymentVerified', 'Verified payouts require an administrator, timestamp, method and evidence reference.');
+  }
+});
 
 payoutSchema.index(
   { member: 1, cycle: 1 },

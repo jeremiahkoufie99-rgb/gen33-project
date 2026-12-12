@@ -18,7 +18,7 @@ const MarketingLayout = () => {
       <header className="site-header">
         <div className="site-header-inner mx-auto w-full max-w-7xl px-6">
           <Link className="site-brand" to="/" aria-label="SusuPro home" onClick={closeMenu}>
-            <span className="site-brand-mark" aria-hidden="true">S</span>
+            <img className="site-brand-mark" src="/susupro.jpeg" alt="" aria-hidden="true" />
             <span>SusuPro</span>
           </Link>
           <button
